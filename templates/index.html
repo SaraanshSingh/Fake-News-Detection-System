@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Fake News Detection</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Toolbar / User Panel -->
+        <div class="top-bar">
+            <div class="user-info">
+                <span class="user-avatar"></span>
+                <span class="user-email">{{ email }}</span>
+            </div>
+            <a href="{{ url_for('logout') }}" class="btn-logout">Logout</a>
+        </div>
+
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo">
+                <span class="pulse-icon"></span>
+                <h1>Fake News Detection</h1>
+            </div>
+            <p class="subtitle">An advanced NLP-based Machine Learning pipeline to classify real vs. fabricated news articles.</p>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Left Panel: Input & Prediction -->
+            <section class="predictor-card">
+                <h2>Analyze News Content</h2>
+                <p class="card-instruction">Paste the title and body of the news article below for instant classification.</p>
+                
+                <!-- Clickable Example Headlines -->
+                <div class="examples-container">
+                    <div class="example-label">Try an example:</div>
+                    <div class="examples-grid">
+                        <button class="example-btn" data-text="WASHINGTON (Reuters) - Congress passed a bipartisan infrastructure bill aimed at upgrading highways and bridges across the nation. The legislation authorizes billions in funding for public transit, rail, and clean drinking water.">
+                            <span class="example-type type-real">Real News</span>
+                            <span class="example-title">Congress passes infrastructure bill...</span>
+                        </button>
+                        <button class="example-btn" data-text="URGENT: Secret plants found printing physical money at night. Underground reports claim mysterious trees have been growing gold and silver coins inside a local backyard. Officials are baffled!">
+                            <span class="example-type type-fake">Fake News</span>
+                            <span class="example-title">Gold coin trees growing in yard...</span>
+                        </button>
+                        <button class="example-btn" data-text="Rumors circulate that local council members might support proposed zoning law changes next month after receiving standard public comments.">
+                            <span class="example-type type-ambig">Ambiguous</span>
+                            <span class="example-title">Zoning law changes next month...</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <textarea id="article-text" placeholder="Type or paste the news article content here..." rows="8"></textarea>
+                </div>
+                
+                <button id="check-btn" class="btn btn-primary">
+                    <span>Analyze Content</span>
+                    <span class="spinner" id="btn-spinner"></span>
+                </button>
+
+                <!-- Result Card -->
+                <div id="result-card" class="result-card hidden">
+                    <div class="result-header">Prediction Result</div>
+                    <div class="result-badge-container">
+                        <span id="prediction-badge" class="badge">REAL</span>
+                    </div>
+                    <div class="confidence-container">
+                        <div class="confidence-label">Model Confidence</div>
+                        <div class="confidence-bar-bg">
+                            <div id="confidence-bar" class="confidence-bar-fill" style="width: 0%"></div>
+                        </div>
+                        <div id="confidence-pct" class="confidence-pct">0%</div>
+                    </div>
+
+                    <!-- Highlighted Text Section -->
+                    <div class="highlight-container">
+                        <div class="highlight-title">Word Influence Highlights</div>
+                        <div id="highlighted-text" class="highlighted-text-box"></div>
+                        <div class="highlight-legend">
+                            <div class="legend-item"><span class="legend-box box-real"></span> REAL Indicator</div>
+                            <div class="legend-item"><span class="legend-box box-fake"></span> FAKE Indicator</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Performance Statistics -->
+            <section class="stats-card">
+                <h2>Model Performance</h2>
+                <p class="card-instruction">Real-time metrics evaluated on the test partition of the Kaggle dataset.</p>
+                
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-value" id="stat-accuracy">--%</div>
+                        <div class="stat-label">Accuracy</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="stat-f1">--%</div>
+                        <div class="stat-label">F1-Score</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="stat-precision">--%</div>
+                        <div class="stat-label">Precision</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="stat-recall">--%</div>
+                        <div class="stat-label">Recall</div>
+                    </div>
+                </div>
+
+                <div class="dataset-meta">
+                    Trained Model: <strong id="stat-model">Logistic Regression</strong><br>
+                    Dataset Size: <strong id="stat-dataset">44,898 articles</strong>
+                </div>
+
+                <hr class="separator">
+
+                <div class="about-section">
+                    <h3>About the Classifier</h3>
+                    <p>This detector employs a supervised machine learning model trained on the Kaggle "Fake and Real News Dataset".</p>
+                    <p>The processing pipeline cleans raw strings using standard NLTK methods (Porter Stemming, English Stopword pruning), extracts TF-IDF bigrams (max 5,000 features), and classifies using a Logistic Regression model.</p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Batch CSV Analysis Section -->
+        <section class="batch-card predictor-card">
+            <h2>Batch Analysis</h2>
+            <p class="card-instruction">Upload a CSV file containing a "text" column to run multiple predictions at once.</p>
+            
+            <div class="batch-upload-container">
+                <input type="file" id="batch-file-input" accept=".csv" class="file-input-hidden">
+                <label for="batch-file-input" class="file-upload-dropzone">
+                    <span class="upload-icon"></span>
+                    <span class="upload-text">Click or drag a CSV file here to upload</span>
+                    <span class="upload-subtext" id="selected-filename">No file selected</span>
+                </label>
+                <button id="batch-analyze-btn" class="btn btn-primary btn-batch-submit" disabled>
+                    <span>Analyze Batch CSV</span>
+                    <span class="spinner" id="batch-spinner"></span>
+                </button>
+            </div>
+
+            <!-- Batch Results -->
+            <div id="batch-results-container" class="batch-results-container hidden">
+                <div class="batch-results-header">
+                    <h3>Batch Predictions</h3>
+                    <button id="download-csv-btn" class="btn-download">Download Results as CSV</button>
+                </div>
+                <div class="table-container">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>Snippet</th>
+                                <th>Prediction</th>
+                                <th>Confidence</th>
+                            </tr>
+                        </thead>
+                        <tbody id="batch-rows">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Prediction History Table -->
+        <section class="history-card">
+            <h2>Recent Checks History</h2>
+            <p class="card-instruction">Your past 20 news article checks saved to SQLite database storage.</p>
+            <div class="table-container">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Snippet</th>
+                            <th>Prediction</th>
+                            <th>Confidence</th>
+                            <th>Timestamp</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-rows">
+                        <tr>
+                            <td colspan="4" class="no-history">Loading history checks...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="app-footer">
+            <p>Fake News Detection System &copy; 2026. Built with Flask, NLTK, and SQLite3.</p>
+        </footer>
+    </div>
+
+    <!-- Frontend logic -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const checkBtn = document.getElementById('check-btn');
+            const btnSpinner = document.getElementById('btn-spinner');
+            const articleText = document.getElementById('article-text');
+            const resultCard = document.getElementById('result-card');
+            const predictionBadge = document.getElementById('prediction-badge');
+            const confidenceBar = document.getElementById('confidence-bar');
+            const confidencePct = document.getElementById('confidence-pct');
+            const historyRows = document.getElementById('history-rows');
+            const exampleButtons = document.querySelectorAll('.example-btn');
+            const highlightedText = document.getElementById('highlighted-text');
+
+            // Batch variables
+            const fileInput = document.getElementById('batch-file-input');
+            const filenameLabel = document.getElementById('selected-filename');
+            const batchAnalyzeBtn = document.getElementById('batch-analyze-btn');
+            const batchSpinner = document.getElementById('batch-spinner');
+            const batchResultsContainer = document.getElementById('batch-results-container');
+            const batchRows = document.getElementById('batch-rows');
+            const downloadCsvBtn = document.getElementById('download-csv-btn');
+            let lastBatchResults = [];
+
+            // Example filling logic
+            exampleButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const text = btn.getAttribute('data-text');
+                    articleText.value = text;
+                });
+            });
+
+            // Fetch and render metrics
+            fetch('/api/stats')
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('stat-accuracy').textContent = data.accuracy + '%';
+                    document.getElementById('stat-f1').textContent = data.f1_score + '%';
+                    document.getElementById('stat-precision').textContent = data.precision + '%';
+                    document.getElementById('stat-recall').textContent = data.recall + '%';
+                    document.getElementById('stat-model').textContent = data.model_type;
+                    document.getElementById('stat-dataset').textContent = data.dataset_size.toLocaleString() + ' articles';
+                })
+                .catch(err => console.error("Error fetching stats:", err));
+
+            // Fetch and render prediction logs
+            const loadHistory = () => {
+                fetch('/api/history')
+                    .then(res => res.json())
+                    .then(data => {
+                        if (!data || data.length === 0) {
+                            historyRows.innerHTML = `<tr><td colspan="4" class="no-history">No checks performed yet.</td></tr>`;
+                            return;
+                        }
+
+                        historyRows.innerHTML = data.map(item => {
+                            const isReal = item.prediction === 'REAL';
+                            const badgeClass = isReal ? 'badge-real-sm' : 'badge-fake-sm';
+                            return `
+                                <tr>
+                                    <td class="text-snippet">${escapeHtml(item.text_snippet)}</td>
+                                    <td><span class="badge-sm ${badgeClass}">${item.prediction}</span></td>
+                                    <td class="confidence-val">${item.confidence}%</td>
+                                    <td class="timestamp-val">${item.timestamp}</td>
+                                </tr>
+                            `;
+                        }).join('');
+                    })
+                    .catch(err => {
+                        console.error("Error fetching history:", err);
+                        historyRows.innerHTML = `<tr><td colspan="4" class="no-history error-text">Failed to load history database records.</td></tr>`;
+                    });
+            };
+
+            // Initial history load
+            loadHistory();
+
+            // Helper to escape HTML characters
+            function escapeHtml(text) {
+                const map = {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#039;'
+                };
+                return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+            }
+
+            // Word Highlighting Function
+            function highlightWords(text, influentialWords) {
+                let html = escapeHtml(text);
+                
+                // Sort influential words by length descending to match bigrams first
+                const sorted = [...influentialWords].sort((a, b) => b.word.length - a.word.length);
+                
+                sorted.forEach(item => {
+                    const word = item.word;
+                    const isReal = item.weight > 0;
+                    const className = isReal ? 'highlight-real' : 'highlight-fake';
+                    
+                    // Escape regex special chars
+                    const escaped = word.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&').replace(/\s+/g, '\\s+');
+                    
+                    // Match word prefix boundaries
+                    const regex = new RegExp('\\b(' + escaped + '[a-z]*)\\b', 'gi');
+                    
+                    // Only replace in text nodes outside of span tags
+                    const segments = html.split(/(<[^>]+>)/g);
+                    for (let i = 0; i < segments.length; i++) {
+                        if (i % 2 === 0) { // Text node
+                            segments[i] = segments[i].replace(regex, `<span class="${className}">$1</span>`);
+                        }
+                    }
+                    html = segments.join('');
+                });
+                return html;
+            }
+
+            // Prediction handler
+            checkBtn.addEventListener('click', async () => {
+                const text = articleText.value.trim();
+                if (!text) {
+                    alert("Please enter some article content to check.");
+                    return;
+                }
+
+                // UI loading state
+                checkBtn.disabled = true;
+                btnSpinner.classList.add('active');
+                resultCard.classList.add('hidden');
+
+                try {
+                    const response = await fetch('/api/predict', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ text: text })
+                    });
+
+                    const result = await response.json();
+                    
+                    if (response.ok) {
+                        const isReal = result.prediction === 'REAL';
+                        predictionBadge.textContent = result.prediction;
+                        
+                        predictionBadge.className = 'badge ' + (isReal ? 'badge-real' : 'badge-fake');
+                        confidenceBar.style.width = result.confidence + '%';
+                        confidencePct.textContent = result.confidence + '%';
+                        
+                        if (isReal) {
+                            confidenceBar.style.backgroundColor = '#10b981';
+                            resultCard.style.borderLeft = '4px solid #10b981';
+                        } else {
+                            confidenceBar.style.backgroundColor = '#f43f5e';
+                            resultCard.style.borderLeft = '4px solid #f43f5e';
+                        }
+
+                        // Highlight top contributing words
+                        highlightedText.innerHTML = highlightWords(text, result.influential_words);
+
+                        resultCard.classList.remove('hidden');
+                        
+                        // Reload check logs table
+                        loadHistory();
+                    } else {
+                        alert("Error: " + (result.error || "Failed to analyze text."));
+                    }
+                } catch (error) {
+                    console.error("Prediction failed:", error);
+                    alert("Network error. Make sure the server is running.");
+                } finally {
+                    checkBtn.disabled = false;
+                    btnSpinner.classList.remove('active');
+                }
+            });
+
+            // ==========================================
+            // BATCH UPLOAD FRONTEND LOGIC
+            // ==========================================
+            fileInput.addEventListener('change', () => {
+                const file = fileInput.files[0];
+                if (file) {
+                    filenameLabel.textContent = file.name;
+                    batchAnalyzeBtn.disabled = false;
+                } else {
+                    filenameLabel.textContent = 'No file selected';
+                    batchAnalyzeBtn.disabled = true;
+                }
+            });
+
+            batchAnalyzeBtn.addEventListener('click', async () => {
+                const file = fileInput.files[0];
+                if (!file) return;
+
+                const formData = new FormData();
+                formData.append('file', file);
+
+                batchAnalyzeBtn.disabled = true;
+                batchSpinner.classList.add('active');
+                batchResultsContainer.classList.add('hidden');
+
+                try {
+                    const response = await fetch('/api/predict-batch', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const results = await response.json();
+                    
+                    if (response.ok) {
+                        lastBatchResults = results;
+                        
+                        if (results.length === 0) {
+                            batchRows.innerHTML = `<tr><td colspan="3" class="no-history">No valid rows found in CSV.</td></tr>`;
+                        } else {
+                            batchRows.innerHTML = results.map(item => {
+                                const isReal = item.prediction === 'REAL';
+                                const badgeClass = isReal ? 'badge-real-sm' : 'badge-fake-sm';
+                                return `
+                                    <tr>
+                                        <td class="text-snippet">${escapeHtml(item.text_snippet)}</td>
+                                        <td><span class="badge-sm ${badgeClass}">${item.prediction}</span></td>
+                                        <td class="confidence-val">${item.confidence}%</td>
+                                    </tr>
+                                `;
+                            }).join('');
+                        }
+                        
+                        batchResultsContainer.classList.remove('hidden');
+                    } else {
+                        alert("Error: " + (results.error || "Failed to parse CSV file."));
+                    }
+                } catch (error) {
+                    console.error("Batch upload failed:", error);
+                    alert("Batch upload network error.");
+                } finally {
+                    batchAnalyzeBtn.disabled = false;
+                    batchSpinner.classList.remove('active');
+                }
+            });
+
+            // Export results as CSV
+            downloadCsvBtn.addEventListener('click', () => {
+                if (lastBatchResults.length === 0) return;
+
+                let csvContent = "data:text/csv;charset=utf-8,";
+                csvContent += "text_snippet,prediction,confidence\n";
+                
+                lastBatchResults.forEach(item => {
+                    // Escape quotes in snippet
+                    const safeSnippet = item.text_snippet.replace(/"/g, '""');
+                    csvContent += `"${safeSnippet}",${item.prediction},${item.confidence}\n`;
+                });
+
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", "batch_predictions_report.csv");
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            });
+        });
+    </script>
+</body>
+</html>
